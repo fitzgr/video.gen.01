@@ -53,6 +53,8 @@ def queue(wav,meta_path=None,template_path=None,style="",preview=False):
         if end<=start: continue
         scenes.append({"id":i+1,"start":round(start,6),"end":round(end,6),"section":s.get("section",""),"phase":s.get("phase",""),"prompt":f"{style}, {motifs[i%len(motifs)]}, age audience {age}, {brush} toothbrush, widescreen composition, no writing, no letters, no dental close-up","seed":int(meta.get("generation",{}).get("seed") or 7)+i})
     warnings=["Storyboard timing is estimated from template sections; not lyric-aligned or clinically validated. Visuals must be reviewed for age and dental safety. No demonstrated brushing technique."]
+    if template.get("requires_device_age_verification") or bb.get("requires_device_age_verification"): warnings.append("Conditional electric template: caregiver must verify device age suitability before any instructional or public use.")
+    if template.get("explicit_clinician_approval_required_for_selection") or bb.get("requires_clinician_clearance"): warnings.append("Conditional template: clinician clearance is required before use as guidance.")
     requested=template.get("target_song_duration_seconds") or meta.get("generation",{}).get("requested_duration_seconds")
     if requested and abs(actual-float(requested))>2: warnings.append(f"Actual audio {actual:.2f}s differs from requested {requested}s. Do not use as a timed brushing guide without review.")
     if not tp: warnings.append("No matching BrushBeats template; generic visual plan.")
@@ -79,9 +81,9 @@ def render(path, mock=False):
             while gpu_free()<5500:
                 stage("waiting for at least 5500 MiB free GPU memory","waiting");time.sleep(60)
             stage("loading diffusion model")
+            os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
             import torch
             from diffusers import StableDiffusionPipeline
-            os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
             pipe=StableDiffusionPipeline.from_pretrained(job["model"],torch_dtype=torch.float16)
             pipe.enable_model_cpu_offload()
             pipe.enable_attention_slicing()
